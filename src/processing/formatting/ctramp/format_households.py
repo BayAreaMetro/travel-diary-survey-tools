@@ -51,8 +51,15 @@ def _compute_jtf_choice(
         # All households get NONE_NONE
         return households.with_columns(pl.lit(JTFChoice.NONE_NONE.value).alias("jtf_choice"))
 
-    # Filter to joint tours
-    joint_tours = tours_canonical.filter(pl.col("joint_tour_id").is_not_null())
+    # Filter to joint tours (collapse member rows to one row per hh_id + joint_tour_id)
+    # tours_canonical is person-tours and need to roll up to one row per tour 
+    # to not double count the number of joint-tour each household has
+
+    joint_tours = (tours_canonical
+                   .filter(pl.col("joint_tour_id").is_not_null())
+                   .group_by("hh_id", "joint_tour_id")
+                   .agg(pl.col("tour_purpose").first())
+                   )
 
     if len(joint_tours) == 0:
         # All households get NONE_NONE
